@@ -17,16 +17,29 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   backend:
     build: ./backend
     ports:
       - "8000:8000"
     environment:
       DATABASE_URL: "postgresql://finpulse:finpulse_dev@db:5432/finpulse"
+      REDIS_URL: "redis://redis:6379/0"
       JWT_SECRET: "docker-dev-secret-change-in-production"
       GROQ_API_KEY: "${GROQ_API_KEY:-your-groq-key-here}"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     volumes:
       - ./backend:/app

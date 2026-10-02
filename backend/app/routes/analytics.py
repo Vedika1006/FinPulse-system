@@ -12,6 +12,7 @@ from app.core.exceptions import BadRequestException
 from app.services.ai_service import generate_financial_insight
 from app.services.memory_service import get_or_refresh_user_memory
 from app.services.analytics_service import get_prophet_forecast, get_isolation_forest_anomalies
+from app.cache import cache_get, cache_set
 
 router = APIRouter(
     prefix="/analytics",
@@ -326,6 +327,11 @@ def monthly_trend(
     db: Session = Depends(get_db),
     user_id: int = Depends(get_current_user)
 ):
+    cache_key = f"analytics:{user_id}:monthly-trend"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     effective_date = func.coalesce(Expense.date, Expense.created_at)
     result = (
         db.query(
@@ -338,7 +344,9 @@ def monthly_trend(
         .all()
     )
 
-    return [{"month": int(r[0]), "total": float(r[1])} for r in result]
+    data = [{"month": int(r[0]), "total": float(r[1])} for r in result]
+    cache_set(cache_key, data)
+    return data
 
 
 @router.get("/category-comparison/")
@@ -347,6 +355,11 @@ def category_comparison(
     db: Session = Depends(get_db),
     user_id: int = Depends(get_current_user)
 ):
+    cache_key = f"analytics:{user_id}:category-comparison:{month or 'all'}"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     query = db.query(
         func.lower(Expense.category).label("category"),
         func.sum(Expense.amount).label("total")
@@ -369,7 +382,9 @@ def category_comparison(
         .all()
     )
 
-    return [{"category": r[0], "total": float(r[1])} for r in result]
+    data = [{"category": r[0], "total": float(r[1])} for r in result]
+    cache_set(cache_key, data)
+    return data
 
 @router.get("/forecast")
 def forecast(
@@ -386,7 +401,14 @@ def forecast(
       history:     [{ ds, y }, ...]
     }
     """
-    return get_prophet_forecast(db, user_id)
+    cache_key = f"analytics:{user_id}:forecast"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    data = get_prophet_forecast(db, user_id)
+    cache_set(cache_key, data)
+    return data
 
 @router.get("/behavior")
 def get_behavior_fingerprint(

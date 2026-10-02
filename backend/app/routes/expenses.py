@@ -7,6 +7,7 @@ from app.schemas import ExpenseCreate, ExpenseResponse
 from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.security import get_current_user
 from app.services.categorization_service import categorize_merchant
+from app.cache import invalidate_user_analytics
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
 
@@ -46,6 +47,7 @@ def create_expense(
     db.add(new_expense)
     db.commit()
     db.refresh(new_expense)
+    invalidate_user_analytics(user_id)
 
     return new_expense
 
@@ -167,6 +169,7 @@ def update_expense(
 
     db.commit()
     db.refresh(expense)
+    invalidate_user_analytics(user_id)
 
     return expense
 
@@ -188,6 +191,7 @@ def delete_expense(
 
     db.delete(expense)
     db.commit()
+    invalidate_user_analytics(user_id)
 
     return {"message": "Expense deleted successfully"}
 
