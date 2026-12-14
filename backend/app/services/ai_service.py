@@ -552,6 +552,17 @@ def generate_chat_reply(
     )
     mem = _safe_json(memory or {})
 
+    window_info = (data or {}).get("window") if isinstance(data, dict) else None
+    window_rule = ""
+    if isinstance(window_info, dict) and window_info.get("window_months"):
+        window_rule = (
+            f"- Time periods: requested_payload.window holds month-by-month income, expenses and category "
+            f"totals for the last {window_info['window_months']} months, plus the largest single expenses. "
+            "Use it for questions about last month, the last N months, a past month, or the largest/biggest "
+            "expense; add up the monthly figures when a question covers several months. Use the "
+            "finance_snapshot (this month) figures only when the user asks about this month or the current month.\n"
+        )
+
     rag_ctx = (rag_context or "").strip()
     knowledge = [c for c in (knowledge_chunks or []) if isinstance(c, str) and c.strip()]
     sanitized_history = _sanitize_chat_history(history)
@@ -605,6 +616,7 @@ def generate_chat_reply(
                             "- NO long paragraphs.\n"
                             "- Prefer short paragraphs and/or '-' bullet points.\n"
                             "- MUST use real ₹ values and real categories that exist in the JSON.\n"
+                            f"{window_rule}"
                             f"- Use the user's name naturally when it helps (user name: {user_name}).\n"
                             "- DO NOT repeat the same headings every time.\n"
                             "- DO NOT include sections that the question did not ask for.\n"
@@ -613,7 +625,7 @@ def generate_chat_reply(
                             "- If intent is 'budget': ONLY talk about budgets and budget vs actual. Include total budget (₹), per-category budgets (₹), spent vs budget for those categories, and overspend (₹) if any.\n"
                             "  - If budgets_present is false OR budget_data is empty: DO NOT compute or claim overspending. Say exactly: 'No budgets set for this month.'\n"
                             "  - If you offer a budget number, label it clearly as a suggestion (e.g., 'Suggestion: set Shopping budget around ₹4000'). Never present it as a real recorded value.\n"
-                            "- If intent is 'expenses': ONLY talk about expenses: total spend (₹) and top categories with ₹ values.\n"
+                            "- If intent is 'expenses': talk about expenses: total spend (₹) and top categories with ₹ values. If the question is about a different period or a single largest expense, answer it from requested_payload.window instead.\n"
                             "- If intent is 'overview': give a complete but compact snapshot (income, expenses, savings, top categories, budgets vs actual, biggest risk/alert, and 2 next best actions).\n"
                             "- If intent is 'advice': give 3-5 actionable steps tied to the user's numbers (₹ targets), not generic tips.\n"
                             "- If intent is 'knowledge': the user is asking a general Indian personal-finance, tax, or investment question, not asking about their own transaction history. Answer it directly and specifically using the 'Relevant Indian personal finance knowledge' given in the system message. Bring in the user's own numbers only if it naturally strengthens the answer (e.g. their savings rate) — do not force a full snapshot, budget breakdown, or overview.\n"

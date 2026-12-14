@@ -97,6 +97,16 @@ def ai_chat(
         except Exception:
             health = None
 
+        # Multi-month window (default: last 6 months) so cross-month questions
+        # are answerable. Computed independently so a failure here keeps the
+        # single-month snapshot intact.
+        try:
+            from app.services.rag_context_service import compute_window
+
+            window = compute_window(db, user_id)
+        except Exception:
+            window = None
+
         enriched = {
             **data,
             "month": month,
@@ -105,6 +115,7 @@ def ai_chat(
             "category_breakdown": category_breakdown,
             "budget_data": budgets,
             "health": health,
+            "window": window,
         }
     except Exception:
         enriched = data
