@@ -1,18 +1,26 @@
 import json
 import os
-from typing import Optional
+from typing import Any, Optional
 
-import redis
+# Redis is optional. If the package isn't installed, or REDIS_URL isn't set, or
+# the server can't be reached, every cache call becomes a no-op and the route
+# falls through to its direct DB query.
+try:
+    import redis
+except ImportError:  # package not installed (e.g. a lean CI environment)
+    redis = None
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
 CACHE_TTL = int(os.getenv("CACHE_TTL", "60"))
 
-_redis_client: Optional[redis.Redis] = None
+_redis_client: Optional[Any] = None
 
 
-def get_redis() -> Optional[redis.Redis]:
+def get_redis() -> Optional[Any]:
     global _redis_client
     if _redis_client is None:
+        if redis is None or not REDIS_URL:
+            return None
         try:
             _redis_client = redis.from_url(REDIS_URL, decode_responses=True)
             _redis_client.ping()
